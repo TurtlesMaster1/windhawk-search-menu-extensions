@@ -4,7 +4,7 @@
 // @try      tokyo weather
 // @glyph    E706
 // @default  off
-// @online   [Open-Meteo](https://open-meteo.com) gets the place you typed
+// @online   sends the words next to "weather" or "forecast", or your city from the settings, to `geocoding-api.open-meteo.com` (answers kept for 24 hours), then the place's coordinates to `api.open-meteo.com` (kept for 10 minutes). Both are [Open-Meteo](https://open-meteo.com). Pressing Enter opens a Google search for that weather
 
 /* @settings
 - weatherCity: ""
@@ -32,14 +32,21 @@ static const Sky& SkyFor(int code) {
 // Is this text about the weather? *place stays empty for "weather" on its own.
 static bool Parse(std::wstring const& text, std::wstring* place) {
     std::wstring t = Normalize(text), rest;
-    for (auto w : {L" right now", L" today", L" now"})
+    for (auto w : {L" right now", L" today", L" now", L" tonight", L" tomorrow", L" this week", L" this weekend"})
         if (EndsWith(t, w)) t = Trim(t.substr(0, t.size() - wcslen(w)));
     if (t == L"weather" || t == L"forecast" || t == L"weather forecast") return true;
     if (!After(t, {L"weather forecast ", L"weather ", L"forecast ", L"temperature in "}, &rest) && !Before(t, {L" weather forecast", L" weather", L" forecast"}, &rest))
         return false;
     After(rest, {L"in ", L"for ", L"at "}, &rest);
-    // Only what can be a place name is sent anywhere.
-    if (rest.size() < 2 || rest.size() > 60 || rest == L"app" || rest == L"in" || rest == L"for" || rest == L"at") return false;
+    // Only what can be a place name is sent anywhere, so not "weather widget" or "msn weather".
+    if (rest.size() < 2 || rest.size() > 60) return false;
+    static const wchar_t kNotPlaces[] = L" in for at on app apps widget widgets setting settings radar map maps msn news taskbar desktop windows microsoft google bing edge "
+                                        L"channel station report alert alerts warning warnings icon icons wallpaper api website site live hourly daily weekly my ";
+    for (std::wstring words = rest + L" "; !words.empty();) {
+        size_t end = words.find(L' ');
+        if (end && wcsstr(kNotPlaces, (L" " + words.substr(0, end + 1)).c_str())) return false;
+        words.erase(0, end + 1);
+    }
     for (wchar_t c : rest)
         if (!iswalpha(c) && !wcschr(L" ,.'-", c)) return false;
     *place = rest;

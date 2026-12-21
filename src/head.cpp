@@ -36,8 +36,9 @@ separate switch.
 ## What goes online
 
 Features that need the internet are off until you turn them on. They only send
-something when what you typed is clearly meant for them, and nothing else you
-search for:
+something when what you typed looks meant for them. That happens while you type,
+so if you pause in the middle of a word, the part so far can be sent ("par" on
+the way to "paris"). Answers are only kept in memory.
 
 @@PRIVACY@@
 

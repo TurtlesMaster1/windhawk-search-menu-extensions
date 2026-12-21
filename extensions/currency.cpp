@@ -4,7 +4,7 @@
 // @try      $50 to pounds
 // @glyph    E8C7
 // @default  off
-// @online   [Exchange Rate API](https://www.exchangerate-api.com) sends a table of rates; it isn't told what you convert
+// @online   downloads a table of rates from `open.er-api.com` ([Exchange Rate API](https://www.exchangerate-api.com)), kept for 6 hours. It isn't told what you convert
 
 /* @settings
 - homeCurrency: ""

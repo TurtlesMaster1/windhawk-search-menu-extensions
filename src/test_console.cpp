@@ -6,7 +6,11 @@
 static std::vector<std::wstring> Titles(std::wstring const& text, bool print, bool online) {
     std::vector<std::wstring> titles;
     for (auto& e : g_exts) {
-        if ((e.online && !online) || (e.wants && !e.wants(text))) continue;
+        if (e.wants && !e.wants(text)) continue;
+        if (e.online && !online) {  // --check: only whether it would have asked
+            titles.push_back(L"(online: " + std::wstring(e.id) + L")");
+            continue;
+        }
         std::wstring json;
         try {
             json = e.items(text);
@@ -35,6 +39,7 @@ int wmain(int argc, wchar_t** argv) {
     g_alive = true;
     if (argc == 3 && !wcscmp(argv[1], L"--check")) {
         // Lines of "query => start of the first title", or "query =>" when nothing should answer.
+        // Online extensions answer "(online: id)" here, without going online.
         std::ifstream f(argv[2]);
         int bad = 0, n = 0;
         for (std::string line; std::getline(f, line);) {

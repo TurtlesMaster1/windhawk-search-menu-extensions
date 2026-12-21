@@ -1,4 +1,5 @@
-; What the extensions should answer, for "./build.sh check". Offline extensions only.
+; What the extensions should answer, for "./build.sh check". Nothing goes online: an online extension
+; that would have asked answers "(online: id)".
 ; "query => start of the first title", or "query =>" when nothing should answer.
 12*7.5 => = 90
 sqrt(2) => = 1.41421356237
@@ -8,6 +9,9 @@ sqrt(2) => = 1.41421356237
 half of 250 =>
 20% + 5% => = 0.25
 0.1+0.2-0.3 => = 0
+45.30-20.10-25.20 => = 0
+1e15+1-1e15 => = 1
+sin(pi) => = 0
 1+1= => = 2
 2026-11-11 =>
 =2026-11-11 => = 2004
@@ -44,3 +48,18 @@ roll d1 =>
 kill =>
 kill e =>
 notepad =>
+weather paris => (online: weather)
+weather in new york tomorrow => (online: weather)
+the hague weather => (online: weather)
+weather => (online: weather)
+weather widget =>
+weather settings =>
+weather radar =>
+msn weather =>
+weather in the taskbar =>
+weather app =>
+define lucid => (online: dictionary)
+100 usd in eur => (online: currency)
+$50 to pounds => (online: currency)
+100 cups in ml => 100 cup
+the in eur =>

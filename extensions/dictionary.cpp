@@ -4,7 +4,7 @@
 // @try      ephemeral meaning
 // @glyph    E82D
 // @default  off
-// @online   [Free Dictionary API](https://dictionaryapi.dev) (definitions from Wiktionary, CC BY-SA) gets the word
+// @online   sends the word to `api.dictionaryapi.dev` ([Free Dictionary API](https://dictionaryapi.dev), definitions from Wiktionary, CC BY-SA). Answers are kept for 24 hours
 
 static bool Parse(std::wstring const& text, std::wstring* word) {
     std::wstring t = Normalize(text);

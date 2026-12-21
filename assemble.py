@@ -53,7 +53,7 @@ def load(path):
     if e['online'] and not e['wants']:
         problems.append('an online extension needs "static bool Wants(std::wstring const& text)"')
     if not e['online'] and re.search(r'\b(HttpGet|CachedGet|WinHttp\w*|Internet\w*|socket)\b', code):
-        problems.append('goes online without saying so: add "// @online <service> gets <what is sent>"')
+        problems.append('goes online without saying so: add "// @online sends <what> to <host>"')
     if re.search(r'^\s*#\s*include', code, re.M):
         problems.append('#include lines belong at the top of src/body.cpp')
     return e, [f'{path.name}: {p}' for p in problems]

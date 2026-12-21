@@ -31,7 +31,7 @@ static std::wstring Items(std::wstring const& text) {
 | `@try` | An example of what to type. Repeat the line for more |
 | `@glyph` | A [Segoe Fluent Icons](https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font) code |
 | `@default` | `on` or `off` |
-| `@online` | Only if it uses the internet: which service, and what it's sent. Must be `@default off` |
+| `@online` | Only if it uses the internet: which hosts, what they're sent, and how long answers are kept. Must be `@default off` |
 
 Functions the mod looks for:
 

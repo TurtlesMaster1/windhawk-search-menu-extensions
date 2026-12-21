@@ -59,10 +59,11 @@ struct Calc {
             bool tp = termPct;
             if (tp && !lhsPct) t *= v;
             double nv = minus ? v - t : v + t;
-            // A sum that cancels ("45.30-20.10-25.20") leaves binary noise: snap it to 0. The threshold
-            // is relative to the largest operand so far, so a real small result isn't touched.
+            // A sum that cancels ("45.30-20.10-25.20") leaves binary noise: snap it to 0. Whole numbers
+            // don't have any, so "1e15+1-1e15" stays 1.
             mag = std::max({mag, std::fabs(v), std::fabs(t)});
-            if (std::fabs(nv) < mag * 1e-13 && std::fabs(nv) < std::max(std::fabs(v), std::fabs(t)) * 1e-3) nv = 0;
+            bool whole = v == std::floor(v) && t == std::floor(t);
+            if (!whole && std::fabs(nv) < mag * 1e-14 && std::fabs(nv) < std::max(std::fabs(v), std::fabs(t)) * 1e-3) nv = 0;
             v = nv;
             lhsPct = lhsPct && tp;
         }
@@ -131,9 +132,10 @@ struct Calc {
         if (name == L"sqrt") return std::sqrt(a);
         if (name == L"cbrt") return std::cbrt(a);
         if (name == L"abs") return std::fabs(a);
-        if (name == L"sin") return std::sin(a);
-        if (name == L"cos") return std::cos(a);
-        if (name == L"tan") return std::tan(a);
+        auto clean = [](double x) { return std::fabs(x) < 1e-15 ? 0 : x; };  // sin(pi) is 0, not 1.22e-16
+        if (name == L"sin") return clean(std::sin(a));
+        if (name == L"cos") return clean(std::cos(a));
+        if (name == L"tan") return clean(std::tan(a));
         if (name == L"asin") return std::asin(a);
         if (name == L"acos") return std::acos(a);
         if (name == L"atan") return std::atan(a);
@@ -263,6 +265,7 @@ static std::mutex g_cacheLock;
 static HINTERNET g_session;  // shared, so connections are reused. Closed at uninit
 // HTTPS GET, returns the status or 0. The timeouts are short because unloading the mod waits for it.
 static int HttpGet(const wchar_t* host, std::wstring const& path, std::wstring* body) {
+    if (!g_alive) return 0;  // unloading: don't start another request
     HINTERNET s;
     {
         std::lock_guard l(g_cacheLock);
@@ -290,26 +293,27 @@ static int HttpGet(const wchar_t* host, std::wstring const& path, std::wstring* 
     *body = FromUtf8(data);
     return (int)status;
 }
-struct CacheEntry { ULONGLONG at; std::wstring body; };
-[[clang::no_destroy]] static std::map<std::wstring, CacheEntry> g_cache;  // emptied at uninit
-// HttpGet that remembers answers for maxAgeMs. A 404 is remembered too, as an empty body.
+struct CacheEntry { ULONGLONG at; bool failed; std::wstring body; };
+static std::map<std::wstring, CacheEntry> g_cache;  // plain strings; emptied at uninit
+// HttpGet that remembers answers for maxAgeMs. A 404 is remembered too, as an empty body. After a
+// failure it fails at once for 30 seconds, so a service that hangs isn't asked over and over.
 static bool CachedGet(const wchar_t* host, std::wstring const& path, ULONGLONG maxAgeMs, std::wstring* body) {
     std::wstring key = host + path;
     {
         std::lock_guard l(g_cacheLock);
         auto it = g_cache.find(key);
-        if (it != g_cache.end() && GetTickCount64() - it->second.at <= maxAgeMs) {
+        if (it != g_cache.end() && GetTickCount64() - it->second.at <= (it->second.failed ? 30000 : maxAgeMs)) {
             *body = it->second.body;
-            return true;
+            return !it->second.failed;
         }
     }
     int status = HttpGet(host, path, body);
-    if (status != 200 && status != 404) return false;
-    if (status == 404) body->clear();
+    bool failed = status != 200 && status != 404;
+    if (status != 200) body->clear();
     std::lock_guard l(g_cacheLock);
     if (g_cache.size() > 200) g_cache.clear();
-    g_cache[key] = {GetTickCount64(), *body};
-    return true;
+    g_cache[key] = {GetTickCount64(), failed, *body};
+    return !failed;
 }
 static void ClearCache() {
     std::lock_guard l(g_cacheLock);
