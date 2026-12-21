@@ -8,12 +8,15 @@
 #include <sddl.h>
 #include <psapi.h>
 #include <tlhelp32.h>
+#include <winhttp.h>
+#include <bcrypt.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <condition_variable>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -31,19 +34,19 @@ DECLARE_HANDLE(CO_MTA_USAGE_COOKIE);
 extern "C" DECLSPEC_IMPORT HRESULT WINAPI CoIncrementMTAUsage(CO_MTA_USAGE_COOKIE* cookie);
 extern "C" DECLSPEC_IMPORT HRESULT WINAPI CoDecrementMTAUsage(CO_MTA_USAGE_COOKIE cookie);
 #endif
-
-
+// The same goes for this one in timezoneapi.h.
+#if !defined(_WIN32_WINNT) || _WIN32_WINNT < 0x0602
+extern "C" WINBASEAPI WINBOOL WINAPI SystemTimeToTzSpecificLocalTimeEx(CONST DYNAMIC_TIME_ZONE_INFORMATION* tz, CONST SYSTEMTIME* utc, LPSYSTEMTIME local);
+#endif
 
 namespace wf = winrt::Windows::Foundation;
 namespace wfc = winrt::Windows::Foundation::Collections;
 namespace wdj = winrt::Windows::Data::Json;
 
 struct Settings {
-    bool calculator = true;
-    bool killProcess = true;
     bool demoProvider = false;
     bool pipeServer = false;
-    int queryTimeoutMs = 2500;
+    int queryTimeoutMs = 4000;
     bool restartIfLate = true;
 } g_settings;
 
@@ -690,7 +693,8 @@ static winrt::com_ptr<Pal::IPaletteIconData> MakeIconJson(wdj::IJsonValue const&
 }
 
 // Runs on a pool thread. The clipboard needs an owner window for SetClipboardData to stick.
-static void CopyToClipboard(std::wstring const& text) {
+// secret: keep it out of clipboard history and cloud sync (Windows checks for these formats).
+static void CopyToClipboard(std::wstring const& text, bool secret) {
     HWND owner = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
     bool opened = false;
     for (int i = 0; i < 10 && !(opened = OpenClipboard(owner)); i++) Sleep(20);  // another app may hold it
@@ -703,6 +707,9 @@ static void CopyToClipboard(std::wstring const& text) {
             GlobalUnlock(g);
             if (!SetClipboardData(CF_UNICODETEXT, g)) GlobalFree(g);
         }
+        for (auto format : {L"CanIncludeInClipboardHistory", L"CanUploadToCloudClipboard"})
+            if (HGLOBAL no = secret ? GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DWORD)) : nullptr)
+                if (!SetClipboardData(RegisterClipboardFormatW(format), no)) GlobalFree(no);
         CloseClipboard();
     }
     if (owner) DestroyWindow(owner);
@@ -868,7 +875,8 @@ static winrt::com_ptr<Pal::IPaletteItemView> BuildItem(std::shared_ptr<Provider>
         });
     } else if (type == L"copy") {
         std::wstring text = JStr(action, L"text", title);
-        invoker = makeDelegateInvoker([text](Pal::IPaletteQuery*) { Submit([text] { CopyToClipboard(text); }); });
+        bool secret = JStr(action, L"secret") == L"true";
+        invoker = makeDelegateInvoker([text, secret](Pal::IPaletteQuery*) { Submit([text, secret] { CopyToClipboard(text, secret); }); });
     } else if (type == L"toggle") {
         bool on = action.HasKey(L"isToggled") && action.GetNamedBoolean(L"isToggled");
         auto inner = makeDelegateInvoker([wp, id, on](Pal::IPaletteQuery*) {

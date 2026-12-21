@@ -3,7 +3,7 @@
 # on so test\dbwin.py can capture the mod's log. The engine hot-swaps the mod when
 # SettingsChangeTime changes. Settings are written too: a value that is already there is kept,
 # unless -Defaults is given, which resets the known settings to the defaults in src/head.cpp.
-param([string]$version = '0.1.0', [switch]$Defaults)
+param([string]$version = '0.2.0', [switch]$Defaults)
 $ErrorActionPreference = 'Stop'
 $id = 'local@search-menu-extensions'
 $mods = 'C:\ProgramData\Windhawk\Engine\Mods\64'
@@ -22,11 +22,17 @@ Remove-ItemProperty "$key\Settings" debugLog -ErrorAction SilentlyContinue
 # Keep this list in sync with WindhawkModSettings in src/head.cpp.
 if (-not (Test-Path "$key\Settings")) { New-Item "$key\Settings" -Force | Out-Null }
 $defaults = [ordered]@{
-    calculator = 1; killProcess = 1; demoProvider = 0; pipeServer = 0; queryTimeoutMs = 2500; restartIfLate = 1
+    developerOptions = 0; 'developer.demoProvider' = 0; 'developer.pipeServer' = 0
+    'developer.queryTimeoutMs' = 4000; 'developer.restartIfLate' = 1
+    weatherCity = ''; weatherUnits = 'auto'; homeCurrency = ''
     'commands[0].keyword' = 'g'; 'commands[0].title' = 'Search Google for {query}'
     'commands[0].command' = 'https://www.google.com/search?q={query}'; 'commands[0].args' = ''
     'commands[1].keyword' = 'yt'; 'commands[1].title' = 'Search YouTube for {query}'
     'commands[1].command' = 'https://www.youtube.com/results?search_query={query}'; 'commands[1].args' = ''
+}
+# One switch per extension, from its "@default" line
+Get-ChildItem (Join-Path $PSScriptRoot '..\extensions\*.cpp') | ForEach-Object {
+    $defaults["features.$($_.BaseName)"] = [int]((Get-Content $_ -TotalCount 20) -match '^// @default +on').Count
 }
 foreach ($setting in $defaults.GetEnumerator()) {
     $present = Get-ItemProperty "$key\Settings" -Name $setting.Key -ErrorAction SilentlyContinue

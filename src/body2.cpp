@@ -471,26 +471,25 @@ static void UnregisterDemo() {
 // Lifetime
 // ---------------------------------------------------------------------------
 static void LoadSettings() {
-    g_settings.calculator = Wh_GetIntSetting(L"calculator") != 0;
-    g_settings.killProcess = Wh_GetIntSetting(L"killProcess") != 0;
     LoadCommands();
-    g_settings.demoProvider = Wh_GetIntSetting(L"demoProvider") != 0;
-    g_settings.pipeServer = Wh_GetIntSetting(L"pipeServer") != 0;
-    g_settings.queryTimeoutMs = Wh_GetIntSetting(L"queryTimeoutMs");
-    if (g_settings.queryTimeoutMs < 100 || g_settings.queryTimeoutMs > 60000) g_settings.queryTimeoutMs = 2500;
-    g_settings.restartIfLate = Wh_GetIntSetting(L"restartIfLate") != 0;
+    // The developer settings only count while "developerOptions" is on (Windhawk 2.0 hides them otherwise).
+    bool dev = Wh_GetIntSetting(L"developerOptions") != 0;
+    g_settings.demoProvider = dev && Wh_GetIntSetting(L"developer.demoProvider");
+    g_settings.pipeServer = dev && Wh_GetIntSetting(L"developer.pipeServer");
+    g_settings.restartIfLate = !dev || Wh_GetIntSetting(L"developer.restartIfLate");
+    int timeout = dev ? Wh_GetIntSetting(L"developer.queryTimeoutMs") : 0;
+    g_settings.queryTimeoutMs = timeout >= 100 && timeout <= 60000 ? timeout : 4000;
 }
 
 // Registers or removes the built-in providers to match the settings.
 static void SyncProviders() {
-    SyncBuiltIn(g_calc, g_settings.calculator);
-    SyncBuiltIn(g_kill, g_settings.killProcess);
+    for (auto& e : g_exts) SyncExt(e, Wh_GetIntSetting(L"features.%s", e.id) != 0);
     bool haveCommands;
     {
         std::lock_guard l(g_commandsLock);
         haveCommands = !g_commands.empty();
     }
-    SyncBuiltIn(g_custom, haveCommands);
+    SyncCommands(haveCommands);
     if (g_settings.demoProvider) RegisterDemo();
     else UnregisterDemo();
 }
@@ -556,9 +555,8 @@ void Wh_ModBeforeUninit() {
     for (auto& p : ProvidersSnapshot()) hs.push_back(p->handle);
     for (auto h : hs) UnregisterProvider(h, true);  // in-process clients get onDetach
     g_demo = 0;
-    g_calc.handle = 0;
-    g_kill.handle = 0;
-    g_custom.handle = 0;
+    for (auto& e : g_exts) e.handle = 0;
+    g_customHandle = 0;
     std::vector<std::shared_ptr<Query>> qs;
     {
         std::lock_guard l(g_queriesLock);
@@ -585,6 +583,7 @@ void Wh_ModUninit() {
         std::lock_guard l(g_queriesLock);
         g_queries.clear();
     }
+    ClearCache();
     ReleaseFactories();
     // Windows may still hold objects whose code lives in this DLL (definitions, items' delegates,
     // finished async operations). Give it a moment to drop them after the Changed event; if it

@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+      # Portable Windhawk, for its compiler. The same way windhawk-mods does it.
+      - name: Get Windhawk
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSL -o windhawk_setup.exe https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup.exe
+          echo "5116cc1703384aac88b8d7a3b57f172aea5da32b6df7355fb2f8247d23813c8f windhawk_setup.exe" | sha256sum -c
+          MSYS_NO_PATHCONV=1 ./windhawk_setup.exe /S /PORTABLE "/D=$RUNNER_TEMP\\windhawk"
+          echo "WINDHAWK=$(cygpath -u "$RUNNER_TEMP")/windhawk" >> "$GITHUB_ENV"
+      - name: Build the mod
+        run: ./build.sh
+      - name: Run the extension tests
+        run: ./build.sh check

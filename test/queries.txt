@@ -1,0 +1,46 @@
+; What the extensions should answer, for "./build.sh check". Offline extensions only.
+; "query => start of the first title", or "query =>" when nothing should answer.
+12*7.5 => = 90
+sqrt(2) => = 1.41421356237
+50 + 10% => = 55
+200 / 10% => = 2000
+18% of 250 => = 45
+half of 250 =>
+20% + 5% => = 0.25
+0.1+0.2-0.3 => = 0
+1+1= => = 2
+2026-11-11 =>
+=2026-11-11 => = 2004
+555-123-4567 =>
+42 =>
+5 km in mi => 5 km = 3.10686 mi
+72 f to c => 72 °F = 22.2222 °C
+100 Mb to MB => 100 Mb = 11.9209 MB
+8 fl oz in ml => 8 fl oz = 236.588 ml
+5 km in kg =>
+days between 2026-01-01 and 2026-12-31 => 364 days
+days between 2028-02-28 and 2028-03-01 => 2 days
+days between dec 24 2026 and 1 jan 2027 => 8 days
+days until feb 30 =>
+days until today => That's today
+days until tomorrow => 1 day to go
+days since yesterday => 1 day
+days until lunch =>
+in 3 parts =>
+#3399ff => #3399FF
+#39f => #3399FF
+rgb(255, 136, 0) => #FF8800
+rgb 1 2 =>
+rgb 1 2 300 =>
+#12345 =>
+time in atlantis =>
+screen time =>
+password =>
+password 4 =>
+random =>
+random 7-7 => 7
+random 5 2 x =>
+roll d1 =>
+kill =>
+kill e =>
+notepad =>

@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 #include <stdio.h>
 #include <stdarg.h>
+static SRWLOCK g_testLogLock = SRWLOCK_INIT;
 static void TestLog(const wchar_t* fmt, ...) {
     wchar_t buf[4096];
     va_list ap;
@@ -17,18 +18,25 @@ static void TestLog(const wchar_t* fmt, ...) {
     wchar_t logPath[MAX_PATH];
     GetTempPathW(MAX_PATH, logPath);
     wcscat_s(logPath, L"wse-test.log");
+    AcquireSRWLockExclusive(&g_testLogLock);  // or lines from other threads get lost
     FILE* f = _wfopen(logPath, L"a, ccs=UTF-8");
     if (f) {
         fwprintf(f, L"%02d:%02d:%02d.%03d [%lu] %s\n", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds,
                  GetCurrentThreadId(), buf);
         fclose(f);
     }
+    ReleaseSRWLockExclusive(&g_testLogLock);
 }
 #define Wh_Log(fmt, ...) TestLog(fmt, ##__VA_ARGS__)
-static int Wh_GetIntSetting(const wchar_t* name) {
-    if (!wcscmp(name, L"queryTimeoutMs")) return 2500;
-    if (!wcscmp(name, L"restartIfLate")) return 0;  // the harness injects late on purpose
-    return 1;  // the providers, pipeServer
+static int Wh_GetIntSetting(const wchar_t* name, ...) {
+    if (!wcscmp(name, L"developer.queryTimeoutMs")) return 4000;
+    if (!wcscmp(name, L"developer.restartIfLate")) return 0;  // the harness injects late on purpose
+    return 1;  // every extension, the demo, the pipe
+}
+static size_t Wh_GetModStoragePath(wchar_t* buf, size_t n) {
+    GetTempPathW((DWORD)n, buf);
+    wcscat_s(buf, n, L"wse-test-storage");
+    return wcslen(buf);
 }
 static const wchar_t* Wh_GetStringSetting(const wchar_t* fmt, ...) {
     wchar_t name[128];
@@ -43,7 +51,11 @@ static const wchar_t* Wh_GetStringSetting(const wchar_t* fmt, ...) {
     if (!wcscmp(name, L"commands[1].keyword")) return L"np";
     if (!wcscmp(name, L"commands[1].title")) return L"Notepad";
     if (!wcscmp(name, L"commands[1].command")) return L"notepad.exe";
-    return L"";
+    // Others from the environment: WSE_weatherCity=Paris ./build.sh try "weather"
+    static thread_local wchar_t value[256];
+    wchar_t var[140];
+    swprintf(var, 140, L"WSE_%ls", name);
+    return GetEnvironmentVariableW(var, value, 256) ? value : L"";
 }
 static void Wh_FreeStringSetting(const wchar_t*) {}
 
